@@ -1,0 +1,66 @@
+# ============================================================================
+# MysticLib - Core Library Configuration
+# ============================================================================
+# MysticLib is the core library for all Mystic plugins.
+# It provides database connections, logging, and startup management.
+# ============================================================================
+
+# ============================================================================
+# DATABASE CONFIGURATION
+# ============================================================================
+# Shared database connection pool for all Mystic plugins.
+# Configure once here, and all plugins will use this connection.
+# ============================================================================
+database:
+  # Enable/disable database storage
+  enabled: true
+  
+  # Database host address
+  host: 'localhost'
+  
+  # Database port (default: 3306 for MySQL/MariaDB)
+  port: 3306
+  
+  # Database name (will be created if it doesn't exist)
+  database: 'mystic'
+  
+  # Database username
+  username: 'your_username'
+  
+  # Database password
+  password: 'your_password'
+  
+  # Connection pool settings
+  # Maximum number of connections in the pool
+  pool-size: 10
+  
+  # Maximum lifetime of a connection in the pool (milliseconds)
+  # Default: 1800000 (30 minutes)
+  max-lifetime: 1800000
+  
+  # Connection timeout (milliseconds)
+  # Default: 30000 (30 seconds)
+  connection-timeout: 30000
+  
+  # Use SSL for database connection
+  use-ssl: false
+
+# ============================================================================
+# STARTUP BANNER CONFIGURATION
+# ============================================================================
+startup:
+  # Show the Mystic ASCII art banner on startup
+  show-banner: true
+  
+  # Show registered plugins below the banner
+  show-plugins: true
+
+# ============================================================================
+# LOGGING CONFIGURATION
+# ============================================================================
+logging:
+  # Enable debug logging
+  debug: false
+  
+  # Use colored console output
+  colored-console: true

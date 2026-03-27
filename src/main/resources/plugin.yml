@@ -1,0 +1,24 @@
+name: ${project.name}
+version: ${project.version}
+main: com.mystic.lib.MysticLib
+api-version: '1.21'
+description: ${project.description}
+author: MysticFOX
+website: https://mysticfox.dev
+load: STARTUP
+
+# MysticLib loads first - other Mystic plugins depend on it
+# Commands
+commands:
+  mysticlib:
+    description: MysticLib admin commands
+    usage: /<command> [reload|status]
+    aliases: [mlib]
+    permission: mysticlib.admin
+    permission-message: You don't have permission to use this command!
+
+# Permissions
+permissions:
+  mysticlib.admin:
+    description: Access to MysticLib admin commands
+    default: op

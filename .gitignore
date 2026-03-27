@@ -1,0 +1,35 @@
+# Build output
+target/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+*.project
+*.classpath
+.settings/
+*.code-workspace
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Maven wrapper
+.mvn/wrapper/maven-wrapper.jar
+
+# Logs
+*.log
+logs/
+
+# Runtime artifacts
+dependency-reduced-pom.xml
+
+# Internal
+INTEGRATION.md
+
+# context
+.agent/
+.agents/
+_agent/
+_agents/
