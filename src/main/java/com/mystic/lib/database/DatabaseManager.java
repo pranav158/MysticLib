@@ -8,6 +8,10 @@ import org.jetbrains.annotations.NotNull;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Shared database connection pool manager for all Mystic plugins.
@@ -19,7 +23,8 @@ public class DatabaseManager {
 
     private final MysticLib lib;
     private HikariDataSource dataSource;
-    private boolean connected = false;
+    // CRIT-3: Dedicated executor for async DB operations instead of ForkJoinPool.commonPool()
+    private ExecutorService asyncExecutor;
 
     public DatabaseManager(@NotNull MysticLib lib) {
         this.lib = lib;
@@ -41,12 +46,22 @@ public class DatabaseManager {
         int connectionTimeout = lib.getConfig().getInt("database.connection-timeout", 30000);
         boolean useSSL = lib.getConfig().getBoolean("database.use-ssl", false);
 
+        // MED-8: Validate config values to prevent JDBC URL injection
+        if (!host.matches("[a-zA-Z0-9._\\-]+")) {
+            lib.getMysticLogger().error("Invalid database host configuration: " + host);
+            return false;
+        }
+        if (!database.matches("[a-zA-Z0-9_]+")) {
+            lib.getMysticLogger().error("Invalid database name configuration: " + database);
+            return false;
+        }
+
         try {
             HikariConfig config = new HikariConfig();
 
-            // Build JDBC URL
+            // MED-9: Removed autoReconnect=true (deprecated, HikariCP handles reconnection)
             String jdbcUrl = String.format(
-                    "jdbc:mysql://%s:%d/%s?useSSL=%s&autoReconnect=true&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8",
+                    "jdbc:mysql://%s:%d/%s?useSSL=%s&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8",
                     host, port, database, useSSL);
 
             config.setJdbcUrl(jdbcUrl);
@@ -59,6 +74,9 @@ public class DatabaseManager {
             config.setConnectionTimeout(connectionTimeout);
             config.setMinimumIdle(2);
             config.setIdleTimeout(600000);
+
+            // HIGH-1: Leak detection threshold - logs warning for connections held > 15s
+            config.setLeakDetectionThreshold(15000);
 
             // Connection test query
             config.setConnectionTestQuery("SELECT 1");
@@ -79,12 +97,24 @@ public class DatabaseManager {
             config.addDataSourceProperty("maintainTimeStats", "false");
 
             dataSource = new HikariDataSource(config);
-            connected = true;
+
+            // CRIT-3: Dedicated thread pool with bounded queue + backpressure
+            int executorSize = Math.max(2, poolSize / 2);
+            asyncExecutor = new ThreadPoolExecutor(
+                    executorSize, executorSize,
+                    60L, TimeUnit.SECONDS,
+                    new LinkedBlockingQueue<>(10000),
+                    r -> {
+                        Thread t = new Thread(r, "MysticDB-Async");
+                        t.setDaemon(true);
+                        return t;
+                    },
+                    new ThreadPoolExecutor.CallerRunsPolicy()
+            );
 
             return true;
         } catch (Exception e) {
             lib.getMysticLogger().error("Failed to initialize database connection!", e);
-            connected = false;
             return false;
         }
     }
@@ -104,7 +134,7 @@ public class DatabaseManager {
     }
 
     /**
-     * Executes a database operation asynchronously.
+     * Executes a database operation asynchronously using the dedicated executor.
      * 
      * @param operation The operation to execute
      * @return CompletableFuture that completes when done
@@ -116,11 +146,11 @@ public class DatabaseManager {
             } catch (SQLException e) {
                 lib.getMysticLogger().error("Database operation failed!", e);
             }
-        });
+        }, asyncExecutor);
     }
 
     /**
-     * Executes a database query asynchronously.
+     * Executes a database query asynchronously using the dedicated executor.
      * 
      * @param query The query to execute
      * @param <T>   The return type
@@ -134,25 +164,50 @@ public class DatabaseManager {
                 lib.getMysticLogger().error("Database query failed!", e);
                 return null;
             }
-        });
+        }, asyncExecutor);
     }
 
     /**
      * Checks if the database is connected.
+     * MED-10: Relies solely on dataSource state instead of redundant boolean.
      * 
      * @return true if connected
      */
     public boolean isConnected() {
-        return connected && dataSource != null && !dataSource.isClosed();
+        return dataSource != null && !dataSource.isClosed();
     }
 
     /**
-     * Closes the database connection pool.
+     * Gets the dedicated async executor for database operations.
+     * Dependent plugins should use this instead of ForkJoinPool.commonPool().
+     * 
+     * @return The async executor
+     */
+    @NotNull
+    public ExecutorService getAsyncExecutor() {
+        return asyncExecutor;
+    }
+
+    /**
+     * Closes the async executor and database connection pool.
      */
     public void shutdown() {
+        // Shutdown executor first, allowing pending tasks to complete
+        if (asyncExecutor != null && !asyncExecutor.isShutdown()) {
+            asyncExecutor.shutdown();
+            try {
+                if (!asyncExecutor.awaitTermination(10, TimeUnit.SECONDS)) {
+                    asyncExecutor.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                asyncExecutor.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        // Then close the connection pool
         if (dataSource != null && !dataSource.isClosed()) {
             dataSource.close();
-            connected = false;
             lib.getMysticLogger().info("Database connection pool closed");
         }
     }

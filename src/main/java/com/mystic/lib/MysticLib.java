@@ -83,6 +83,9 @@ public class MysticLib extends JavaPlugin {
         }
 
         logger.info("MysticLib disabled");
+
+        // CRIT-4: Break static reference to allow ClassLoader GC on reload
+        instance = null;
     }
 
     /**

@@ -60,7 +60,7 @@ public final class ColorUtil {
 
         for (int i = 0; i < length; i++) {
             char c = text.charAt(i);
-            float ratio = (float) i / (length - 1);
+            float ratio = (float) i / Math.max(1, length - 1);
             Color color = interpolateColors(colors, ratio);
             result.append(toLegacyRGB(color)).append(c);
         }
@@ -169,7 +169,7 @@ public final class ColorUtil {
      */
     @NotNull
     public static String toAnsi(@NotNull Color color) {
-        return String.format("\u001B[38;2;%d;%d;%dm", color.getRed(), color.getGreen(), color.getBlue());
+        return "\u001B[38;2;" + color.getRed() + ";" + color.getGreen() + ";" + color.getBlue() + "m";
     }
 
     /**
@@ -185,7 +185,7 @@ public final class ColorUtil {
 
         for (int i = 0; i < length; i++) {
             char c = text.charAt(i);
-            float ratio = (float) i / (length - 1);
+            float ratio = (float) i / Math.max(1, length - 1);
             Color color = interpolateColors(colors, ratio);
             result.append(toAnsi(color)).append(c);
         }
@@ -292,7 +292,7 @@ public final class ColorUtil {
         // Use negative lookbehind to avoid replacing hex codes inside MiniMessage tags
         // Don't replace if preceded by colon (as in gradient:#RRGGBB or color:#RRGGBB)
         text = text.replaceAll("&#([0-9A-Fa-f]{6})", "<color:#$1>");
-        text = text.replaceAll("(?<!:)#([0-9A-Fa-f]{6})", "<color:#$1>");
+        text = text.replaceAll("(?<![:#])#([0-9A-Fa-f]{6})", "<color:#$1>");
 
         // Convert legacy color codes
         text = text.replace("&0", "<black>").replace("§0", "<black>");

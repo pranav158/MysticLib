@@ -1,5 +1,6 @@
 package com.mystic.lib.logging;
 
+import com.mystic.lib.util.ColorUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
@@ -30,24 +31,18 @@ public class MysticLogger {
     private static final String GRAY = "\u001B[38;2;170;170;170m";
     private static final String DARK_GRAY = "\u001B[38;2;85;85;85m";
 
-    // Mystic gradient colors (Blue #3E91FF -> Lavender #C3C8FF)
-    private static final Color[] MYSTIC_COLORS = {
-            new Color(0x3E, 0x91, 0xFF),
-            new Color(0x56, 0x9B, 0xFF),
-            new Color(0x6E, 0xA5, 0xFF),
-            new Color(0x87, 0xAF, 0xFF),
-            new Color(0x9F, 0xB9, 0xFF),
-            new Color(0xC3, 0xC8, 0xFF)
-    };
-
     private final JavaPlugin plugin;
     private final java.util.logging.Logger bukkitLogger;
-    private String pluginName = "MysticLib";
+    private final String pluginName;
+    // MED-1: Cached gradient name to avoid recomputation on every log call
+    private final String gradientName;
 
     public MysticLogger(@NotNull JavaPlugin plugin) {
         this.plugin = plugin;
         this.bukkitLogger = plugin.getLogger();
         this.pluginName = plugin.getName();
+        // MED-3: Use ColorUtil.MYSTIC_GRADIENT instead of duplicate array
+        this.gradientName = gradientText(pluginName, ColorUtil.MYSTIC_GRADIENT);
     }
 
     /**
@@ -57,6 +52,7 @@ public class MysticLogger {
         this.plugin = plugin;
         this.bukkitLogger = plugin.getLogger();
         this.pluginName = displayName;
+        this.gradientName = gradientText(pluginName, ColorUtil.MYSTIC_GRADIENT);
     }
 
     // =========================================================================
@@ -71,9 +67,8 @@ public class MysticLogger {
      * @param loadTimeMs  Load time in milliseconds
      */
     public void printPluginInfo(@NotNull String version, @NotNull String description, long loadTimeMs) {
-        String name = gradientText(pluginName, MYSTIC_COLORS);
         String pipe = DARK_GRAY + " | " + RESET;
-        String prefix = "  " + name + pipe;
+        String prefix = "  " + gradientName + pipe;
 
         sendConsole(prefix + WHITE + "v" + version + RESET);
         if (!description.isEmpty()) {
@@ -85,9 +80,8 @@ public class MysticLogger {
      * Prints a success message with checkmark.
      */
     public void printSuccess(@NotNull String version, @NotNull String message, long loadTimeMs) {
-        String name = gradientText(pluginName, MYSTIC_COLORS);
         String pipe = DARK_GRAY + " | " + RESET;
-        String prefix = "  " + name + pipe;
+        String prefix = "  " + gradientName + pipe;
 
         sendConsole(prefix + WHITE + "v" + version + RESET);
         sendConsole(prefix + GREEN + "✓ " + WHITE + message + RESET);
@@ -99,27 +93,23 @@ public class MysticLogger {
     // =========================================================================
 
     public void info(@NotNull String message) {
-        String name = gradientText(pluginName, MYSTIC_COLORS);
         String pipe = DARK_GRAY + " | " + RESET;
-        sendConsole("  " + name + pipe + WHITE + message + RESET);
+        sendConsole("  " + gradientName + pipe + WHITE + message + RESET);
     }
 
     public void warn(@NotNull String message) {
-        String name = gradientText(pluginName, MYSTIC_COLORS);
         String pipe = DARK_GRAY + " | " + RESET;
-        sendConsole("  " + name + pipe + YELLOW + "⚠ " + message + RESET);
+        sendConsole("  " + gradientName + pipe + YELLOW + "⚠ " + message + RESET);
     }
 
     public void error(@NotNull String message) {
-        String name = gradientText(pluginName, MYSTIC_COLORS);
         String pipe = DARK_GRAY + " | " + RESET;
-        sendConsole("  " + name + pipe + RED + "✗ " + message + RESET);
+        sendConsole("  " + gradientName + pipe + RED + "✗ " + message + RESET);
     }
 
     public void success(@NotNull String message) {
-        String name = gradientText(pluginName, MYSTIC_COLORS);
         String pipe = DARK_GRAY + " | " + RESET;
-        sendConsole("  " + name + pipe + GREEN + "✓ " + WHITE + message + RESET);
+        sendConsole("  " + gradientName + pipe + GREEN + "✓ " + WHITE + message + RESET);
     }
 
     public void error(@NotNull String message, @NotNull Throwable throwable) {
@@ -152,6 +142,7 @@ public class MysticLogger {
             char c = text.charAt(i);
             float ratio = (float) i / Math.max(1, length - 1);
             Color color = interpolateColor(colors, ratio);
+            // MED-2: String concatenation instead of String.format
             result.append(colorToAnsi(color)).append(c);
         }
 
@@ -192,10 +183,11 @@ public class MysticLogger {
 
     /**
      * Converts a Color to ANSI escape code.
+     * MED-2: Uses concatenation instead of String.format for performance.
      */
     @NotNull
     private String colorToAnsi(@NotNull Color color) {
-        return String.format("\u001B[38;2;%d;%d;%dm", color.getRed(), color.getGreen(), color.getBlue());
+        return "\u001B[38;2;" + color.getRed() + ";" + color.getGreen() + ";" + color.getBlue() + "m";
     }
 
     // =========================================================================
@@ -219,9 +211,10 @@ public class MysticLogger {
 
     /**
      * Gets the Mystic gradient colors.
+     * MED-3: Delegates to ColorUtil to avoid duplication.
      */
     @NotNull
     public static Color[] getMysticColors() {
-        return MYSTIC_COLORS.clone();
+        return ColorUtil.MYSTIC_GRADIENT.clone();
     }
 }
