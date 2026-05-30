@@ -106,4 +106,4 @@ This project is licensed under the [MIT License](LICENSE).
 
 ## Author
 
-**MysticFOX** — [mysticfox.dev](https://mysticfox.dev)
+**MysticFOX**
